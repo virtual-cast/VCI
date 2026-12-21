@@ -182,7 +182,7 @@
       "url": "https://packages.unity.com"
     },
     "com.vrmc.gltf": {
-      "version": "https://github.com/vrm-c/UniVRM.git?path=/Packages/UniGLTF#v0.131.3",
+      "version": "https://github.com/vrm-c/UniVRM.git?path=/Packages/UniGLTF#v0.131.5",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -192,27 +192,27 @@
         "com.unity.test-framework": "1.4.6",
         "com.unity.mathematics": "1.2.6"
       },
-      "hash": "9750dadc592f421c356bf0376c73e61abbe323e3"
+      "hash": "0c9d3359e661af860938ec250eec79a0ac92df46"
     },
     "com.vrmc.univrm": {
-      "version": "https://github.com/vrm-c/UniVRM.git?path=/Packages/VRM#v0.131.3",
+      "version": "https://github.com/vrm-c/UniVRM.git?path=/Packages/VRM#v0.131.5",
       "depth": 0,
       "source": "git",
       "dependencies": {
-        "com.vrmc.gltf": "0.131.3",
+        "com.vrmc.gltf": "0.131.5",
         "com.unity.ugui": "1.0.0"
       },
-      "hash": "9750dadc592f421c356bf0376c73e61abbe323e3"
+      "hash": "0c9d3359e661af860938ec250eec79a0ac92df46"
     },
     "com.vrmc.vrm": {
-      "version": "https://github.com/vrm-c/UniVRM.git?path=/Packages/VRM10#v0.131.3",
+      "version": "https://github.com/vrm-c/UniVRM.git?path=/Packages/VRM10#v0.131.5",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.unity.timeline": "1.7.6",
-        "com.vrmc.gltf": "0.131.3"
+        "com.vrmc.gltf": "0.131.5"
       },
-      "hash": "9750dadc592f421c356bf0376c73e61abbe323e3"
+      "hash": "0c9d3359e661af860938ec250eec79a0ac92df46"
     },
     "com.unity.modules.accessibility": {
       "version": "1.0.0",

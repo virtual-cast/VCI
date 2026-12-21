@@ -75,18 +75,28 @@ namespace VCI
             TransferOwnership((key, obj) => UnityObjectDestroyer.DestroyRuntimeOrEditor(obj));
 
             // Effekseer resources
+            // NOTE: EffectAsset は同じエフェクトを参照するエミッター間で共有されるため、重複を除いて破棄する
+            var effectAssets = new HashSet<EffekseerEffectAsset>();
             foreach (var emitter in EffekseerEmitterComponents)
             {
+                // NOTE: GameObject が先に破棄されていても EffectAsset は破棄する必要があるため、Unity の null 比較ではなく参照比較を使う
+                if (!ReferenceEquals(emitter, null) && !ReferenceEquals(emitter.effectAsset, null))
+                {
+                    effectAssets.Add(emitter.effectAsset);
+                }
+            }
+            foreach (var effectAsset in effectAssets)
+            {
                 // NOTE: material, sound, curve は現時点では利用されていないため、 texture, model のみ破棄する
-                foreach (var texture in emitter.effectAsset.textureResources)
+                foreach (var texture in effectAsset.textureResources)
                 {
                     UnityObjectDestroyer.DestroyRuntimeOrEditor(texture.texture);
                 }
-                foreach (var model in emitter.effectAsset.modelResources)
+                foreach (var model in effectAsset.modelResources)
                 {
                     UnityObjectDestroyer.DestroyRuntimeOrEditor(model.asset);
                 }
-                UnityObjectDestroyer.DestroyRuntimeOrEditor(emitter.effectAsset);
+                UnityObjectDestroyer.DestroyRuntimeOrEditor(effectAsset);
             }
 
             if (GltfModel != null)
