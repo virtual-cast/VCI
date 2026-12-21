@@ -1,6 +1,6 @@
 {
   "name": "com.virtualcast.univci",
-  "version": "0.45.3",
+  "version": "0.45.4",
   "displayName": "VCI",
   "description": "VCI Exporter",
   "unity": "6000.3",
@@ -12,9 +12,9 @@
     "name": "VirtualCast, Inc."
   },
   "dependencies": {
-    "com.vrmc.vrm": "0.131.3",
-    "com.vrmc.univrm": "0.131.3",
-    "com.vrmc.gltf": "0.131.3",
+    "com.vrmc.vrm": "0.131.5",
+    "com.vrmc.univrm": "0.131.5",
+    "com.vrmc.gltf": "0.131.5",
     "com.unity.test-framework": "1.1.33",
     "com.unity.textmeshpro": "3.0.6"
   }

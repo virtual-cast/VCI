@@ -9,9 +9,9 @@ namespace VCI
 
         public const int MAJOR = 0;
         public const int MINOR = 45;
-        public const int PATCH = 3;
+        public const int PATCH = 4;
 
         public const string VERSION = "0.45";
-        public const string PATCH_NUMBER = "3";
+        public const string PATCH_NUMBER = "4";
     }
 }

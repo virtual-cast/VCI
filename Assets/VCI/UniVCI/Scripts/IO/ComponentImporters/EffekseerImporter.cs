@@ -34,6 +34,10 @@ namespace VCI
 
             var gltfData = vciData.GltfData;
 
+            // NOTE: 同じエフェクトを参照するエミッターが多数あると、エミッターごとにテクスチャを非圧縮でデコードしてメモリを大量に消費する。
+            //       エフェクト単位で EffectAsset (テクスチャ・モデルを含む) を一度だけ生成し、エミッター間で共有する。
+            var effectAssetCache = new Dictionary<int, Effekseer.EffekseerEffectAsset>();
+
             foreach (var (nodeIdx, effekseerEmitterExtension) in vciData.EffekseerEmittersNodes)
             {
                 if (effekseerEmitterExtension?.emitters == null)
@@ -46,74 +50,15 @@ namespace VCI
                 {
                     var effectIndex = emitter.effectIndex;
 
-                    var effect = vciData.Effekseer.effects[effectIndex];
-                    // NOTE: Copy
-                    var body = gltfData.GetBytesFromBufferView(effect.body.bufferView).ToArray();
-
-                    var resourcePath = new Effekseer.EffekseerResourcePath();
-                    if (!Effekseer.EffekseerEffectAsset.ReadResourcePath(body, ref resourcePath))
+                    if (!effectAssetCache.TryGetValue(effectIndex, out var effectAsset))
                     {
-                        continue;
-                    }
-
-                    // Images
-                    var effekseerTextures = new List<Effekseer.Internal.EffekseerTextureResource>();
-                    if (effect.images != null && effect.images.Any())
-                    {
-                        for (int t = 0; t < effect.images.Count; t++)
+                        effectAsset = await LoadEffectAssetAsync(vciData, effectIndex, textureFactory, awaitCaller);
+                        if (effectAsset == null)
                         {
-                            var image = effect.images[t];
-                            var path = resourcePath.TexturePathList[t];
-                            var buffer = gltfData.GetBytesFromBufferView(image.bufferView);
-
-                            if (image.mimeType == EffekseerImageJsonObject.PngMimeTypeString)
-                            {
-                                var samplerParams = new SamplerParam(TextureWrapMode.Repeat, TextureWrapMode.Repeat, FilterMode.Bilinear, false);
-                                var textureInfo = new DeserializingTextureInfo(buffer, image.mimeType, ColorSpace.sRGB, samplerParams, TextureImportTypes.sRGB);
-                                var texture = await textureFactory.TextureDeserializer.LoadTextureAsync(textureInfo, awaitCaller);
-                                effekseerTextures.Add(new Effekseer.Internal.EffekseerTextureResource()
-                                {
-                                    path = path,
-                                    texture = texture
-                                });
-                            }
-                            else
-                            {
-                                // NOTE: 不明な mimetype の画像が現れた場合、ロードできない.
-                                Debug.LogError($"image format {image.mimeType} is not supported.");
-                            }
+                            continue;
                         }
+                        effectAssetCache.Add(effectIndex, effectAsset);
                     }
-
-                    // Models
-                    var effekseerModels = new List<Effekseer.Internal.EffekseerModelResource>();
-                    if (effect.models != null && effect.models.Any())
-                    {
-                        for (int t = 0; t < effect.models.Count; t++)
-                        {
-                            var model = effect.models[t];
-                            var path = resourcePath.ModelPathList[t];
-                            path = Path.ChangeExtension(path, "asset");
-                            // NOTE: Copy
-                            var modelBuffer = gltfData.GetBytesFromBufferView(model.bufferView).ToArray();
-                            var modelAsset = ScriptableObject.CreateInstance<Effekseer.EffekseerModelAsset>();
-                            modelAsset.bytes = modelBuffer;
-                            effekseerModels.Add(new Effekseer.Internal.EffekseerModelResource
-                            {
-                                path = path,
-                                asset = modelAsset,
-                            });
-                        }
-                    }
-
-                    Effekseer.EffekseerEffectAsset effectAsset =
-                        ScriptableObject.CreateInstance<Effekseer.EffekseerEffectAsset>();
-                    effectAsset.name = effect.effectName;
-                    effectAsset.efkBytes = body;
-                    effectAsset.Scale = effect.scale;
-                    effectAsset.textureResources = effekseerTextures.ToArray();
-                    effectAsset.modelResources = effekseerModels.ToArray();
-                    effectAsset.soundResources = Array.Empty<Effekseer.Internal.EffekseerSoundResource>();
 
                     var emitterComponent = go.AddComponent<Effekseer.EffekseerEmitter>();
                     emitterComponent.effectAsset = effectAsset;
@@ -128,7 +73,6 @@ namespace VCI
                         _ => EffekseerEmitterScale.Local, // 値が存在しない場合や、不正な値が渡されたときのデフォルト挙動はlocal
                     };
 
-                    emitterComponent.effectAsset.LoadEffect();
                     effekseerEmitterComponents.Add(emitterComponent);
 
                     await awaitCaller.NextFrame();
@@ -138,6 +82,84 @@ namespace VCI
             return effekseerEmitterComponents;
         }
 
+        private static async Task<Effekseer.EffekseerEffectAsset> LoadEffectAssetAsync(
+            VciData vciData,
+            int effectIndex,
+            TextureFactory textureFactory,
+            IAwaitCaller awaitCaller)
+        {
+            var gltfData = vciData.GltfData;
+            var effect = vciData.Effekseer.effects[effectIndex];
+            // NOTE: Copy
+            var body = gltfData.GetBytesFromBufferView(effect.body.bufferView).ToArray();
 
+            var resourcePath = new Effekseer.EffekseerResourcePath();
+            if (!Effekseer.EffekseerEffectAsset.ReadResourcePath(body, ref resourcePath))
+            {
+                return null;
+            }
+
+            // Images
+            var effekseerTextures = new List<Effekseer.Internal.EffekseerTextureResource>();
+            if (effect.images != null && effect.images.Any())
+            {
+                for (int t = 0; t < effect.images.Count; t++)
+                {
+                    var image = effect.images[t];
+                    var path = resourcePath.TexturePathList[t];
+                    var buffer = gltfData.GetBytesFromBufferView(image.bufferView);
+
+                    if (image.mimeType == EffekseerImageJsonObject.PngMimeTypeString)
+                    {
+                        var samplerParams = new SamplerParam(TextureWrapMode.Repeat, TextureWrapMode.Repeat, FilterMode.Bilinear, false);
+                        var textureInfo = new DeserializingTextureInfo(buffer, image.mimeType, ColorSpace.sRGB, samplerParams, TextureImportTypes.sRGB);
+                        var texture = await textureFactory.TextureDeserializer.LoadTextureAsync(textureInfo, awaitCaller);
+                        effekseerTextures.Add(new Effekseer.Internal.EffekseerTextureResource()
+                        {
+                            path = path,
+                            texture = texture
+                        });
+                    }
+                    else
+                    {
+                        // NOTE: 不明な mimetype の画像が現れた場合、ロードできない.
+                        Debug.LogError($"image format {image.mimeType} is not supported.");
+                    }
+                }
+            }
+
+            // Models
+            var effekseerModels = new List<Effekseer.Internal.EffekseerModelResource>();
+            if (effect.models != null && effect.models.Any())
+            {
+                for (int t = 0; t < effect.models.Count; t++)
+                {
+                    var model = effect.models[t];
+                    var path = resourcePath.ModelPathList[t];
+                    path = Path.ChangeExtension(path, "asset");
+                    // NOTE: Copy
+                    var modelBuffer = gltfData.GetBytesFromBufferView(model.bufferView).ToArray();
+                    var modelAsset = ScriptableObject.CreateInstance<Effekseer.EffekseerModelAsset>();
+                    modelAsset.bytes = modelBuffer;
+                    effekseerModels.Add(new Effekseer.Internal.EffekseerModelResource
+                    {
+                        path = path,
+                        asset = modelAsset,
+                    });
+                }
+            }
+
+            Effekseer.EffekseerEffectAsset effectAsset =
+                ScriptableObject.CreateInstance<Effekseer.EffekseerEffectAsset>();
+            effectAsset.name = effect.effectName;
+            effectAsset.efkBytes = body;
+            effectAsset.Scale = effect.scale;
+            effectAsset.textureResources = effekseerTextures.ToArray();
+            effectAsset.modelResources = effekseerModels.ToArray();
+            effectAsset.soundResources = Array.Empty<Effekseer.Internal.EffekseerSoundResource>();
+
+            effectAsset.LoadEffect();
+            return effectAsset;
+        }
     }
 }
